@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>幸運抽籤</title>
+    <style>
+        /* --- 全局設定：深色質感背景 --- */
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #2b324d 0%, #1a1f33 100%);
+            font-family: "Microsoft JhengHei", sans-serif;
+            color: white;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* --- 籤筒容器 --- */
+        .shaker-container {
+            position: relative;
+            width: 220px;
+            height: 320px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        /* 搖動動畫 Class */
+        .is-shaking {
+            animation: shake 0.5s ease-in-out infinite;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(-5px, 0) rotate(-5deg); }
+            50% { transform: translate(5px, 0) rotate(5deg); }
+            75% { transform: translate(-5px, 0) rotate(-5deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+
+        /* --- 純 CSS 畫的金屬質感籤筒 --- */
+        .cylinder-body {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 240px;
+            /* 金色漸層質感 */
+            background: linear-gradient(90deg, #8a6000 0%, #f1c40f 20%, #bf953f 40%, #fcf6ba 50%, #bf953f 60%, #f1c40f 80%, #8a6000 100%);
+            border-radius: 0 0 40px 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 2;
+        }
+
+        /* 籤筒口（深色內部） */
+        .cylinder-mouth {
+            position: absolute;
+            top: 40px; /* 調整開口位置 */
+            left: 5%;
+            width: 90%;
+            height: 60px;
+            background: radial-gradient(ellipse at center, #3e2723 0%, #000000 100%);
+            border-radius: 50%;
+            z-index: 1;
+            border: 4px solid #bf953f;
+        }
+
+        /* 籤筒的金色腰帶（裝飾用） */
+        .cylinder-belt {
+            position: absolute;
+            bottom: 60px;
+            width: 100%;
+            height: 40px;
+            background: linear-gradient(90deg, #bf953f, #fcf6ba, #bf953f);
+            opacity: 0.8;
+            z-index: 3;
+        }
+
+        /* --- 籤 (Sticks) --- */
+        .sticks-group {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 150px;
+            height: 200px;
+            z-index: 0; /* 在筒身後面，但在開口上面 */
+        }
+
+        .stick {
+            position: absolute;
+            bottom: 0;
+            width: 12px;
+            height: 180px;
+            background: #fdf5e6;
+            border-radius: 6px 6px 0 0;
+            box-shadow: 1px 1px 4px rgba(0,0,0,0.3);
+            transform-origin: bottom center;
+        }
+
+        /* 用 nth-child 讓籤長得歪歪斜斜比較自然 */
+        .stick:nth-child(1) { left: 30px; height: 200px; transform: rotate(-10deg); }
+        .stick:nth-child(2) { left: 50px; height: 210px; transform: rotate(-5deg); z-index: 2; }
+        .stick:nth-child(3) { left: 70px; height: 190px; transform: rotate(2deg); }
+        .stick:nth-child(4) { left: 90px; height: 205px; transform: rotate(8deg); }
+        .stick:nth-child(5) { left: 60px; height: 195px; transform: rotate(0deg); z-index: -1;}
+
+        /* --- 提示文字 --- */
+        .hint {
+            margin-top: 30px;
+            color: #aaa;
+            font-size: 0.9rem;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.6; }
+            50% { opacity: 1; }
+            100% { opacity: 0.6; }
+        }
+
+        /* --- 彈跳視窗 (顯示結果) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none; /* 預設隱藏 */
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: #fff;
+            color: #333;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            width: 80%;
+            max-width: 300px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 4px solid #bf953f;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .result-title {
+            font-size: 1.5rem;
+            color: #8a6000;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .result-text {
+            font-size: 1.2rem;
+            line-height: 1.6;
+            margin-bottom: 30px;
+        }
+
+        .close-btn {
+            background: #bf953f;
+            color: white;
+            border: none;
+            padding: 10px 30px;
+            border-radius: 50px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .close-btn:hover { background: #a07a2e; }
+
+    </style>
+</head>
+<body>
+
+    <h2>✨ 每日運勢 ✨</h2>
+
+    <div class="shaker-container" id="shaker">
+        <div class="sticks-group">
+            <div class="stick"></div>
+            <div class="stick"></div>
+            <div class="stick"></div>
+            <div class="stick"></div>
+            <div class="stick"></div>
+        </div>
+        <div class="cylinder-mouth"></div>
+        <div class="cylinder-body"></div>
+        <div class="cylinder-belt"></div>
+    </div>
+
+    <p class="hint">👆 點擊或搖動籤筒來抽籤</p>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal-content">
+            <div class="result-title" id="resultTitle">上上籤</div>
+            <div class="result-text" id="resultText">運勢大吉，萬事如意！</div>
+            <button class="close-btn" onclick="closeModal()">收下祝福</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 設定你的籤文內容 ---
+        const fortunes = [
+            { title: "大吉", text: "心想事成，好運將至！" },
+            { title: "中吉", text: "努力會有回報，保持樂觀。" },
+            { title: "小吉", text: "平平淡淡才是真，享受當下。" },
+            { title: "吉", text: "貴人相助，難關將過。" },
+            { title: "末吉", text: "雖然起步慢，但終點在前方。" },
+            { title: "平安", text: "無風無雨，歲月靜好。" }
+        ];
+
+        const shaker = document.getElementById('shaker');
+        const modal = document.getElementById('modal');
+        const resultTitle = document.getElementById('resultTitle');
+        const resultText = document.getElementById('resultText');
+        let isShaking = false;
+
+        // 點擊事件
+        shaker.addEventListener('click', startShaking);
+
+        function startShaking() {
+            if (isShaking) return;
+            isShaking = true;
+            
+            // 1. 加 Class 開始搖動
+            shaker.classList.add('is-shaking');
+
+            // 2. 模擬手機震動 (如果支援)
+            if (navigator.vibrate) navigator.vibrate(200);
+
+            // 3. 1.5秒後停止並顯示結果
+            setTimeout(() => {
+                shaker.classList.remove('is-shaking');
+                showResult();
+                isShaking = false;
+            }, 1500);
+        }
+
+        function showResult() {
+            // 隨機選一個籤
+            const randomFortune = fortunes[Math.floor(Math.random() * fortunes.length)];
+            
+            // 更新內容
+            resultTitle.innerText = randomFortune.title;
+            resultText.innerText = randomFortune.text;
+            
+            // 顯示彈窗
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
